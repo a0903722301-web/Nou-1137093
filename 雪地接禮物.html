@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>第一堡：雪地接禮物 & 躲雪球 — game1</title>
+  <style>
+    :root {
+      --bg-top: #0f172a;
+      --bg-bot: #1e293b;
+      --accent: #38bdf8;
+      --gold: #fbbf24;
+      --danger: #f43f5e;
+      --panel: rgba(15, 23, 42, 0.85);
+      --border: rgba(255, 255, 255, 0.16);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      background: linear-gradient(180deg, var(--bg-top), var(--bg-bot));
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+      gap: 14px;
+      overflow-x: hidden;
+    }
+
+    /* 頂部資訊與返回列 */
+    .hud {
+      width: 100%;
+      max-width: 720px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      backdrop-filter: blur(10px);
+    }
+
+    .back-btn {
+      text-decoration: none;
+      background: rgba(56, 189, 248, 0.18);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      transition: all 0.18s ease;
+    }
+
+    .back-btn:hover {
+      background: var(--accent);
+      color: #0f172a;
+    }
+
+    .stats {
+      display: flex;
+      gap: 14px;
+      font-size: 14px;
+      font-weight: 700;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      background: rgba(255, 255, 255, 0.07);
+      padding: 6px 12px;
+      border-radius: 999px;
+    }
+
+    .stat-pill span {
+      color: var(--gold);
+    }
+
+    /* 遊戲主畫布容器 */
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 720px;
+      aspect-ratio: 4 / 3;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 2px solid var(--border);
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
+      background: #0b132b;
+      touch-action: none;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* 開始 / 結算遮罩 */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(9, 13, 26, 0.78);
+      backdrop-filter: blur(6px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      gap: 12px;
+    }
+
+    .overlay h1 {
+      font-size: 26px;
+      color: #fff;
+    }
+
+    .overlay p {
+      font-size: 14px;
+      color: #cbd5e1;
+      max-width: 420px;
+      line-height: 1.6;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 20px;
+      font-size: 14px;
+      font-weight: 700;
+      background: var(--accent);
+      color: #0f172a;
+      transition: transform 0.15s ease, background 0.15s ease;
+      min-height: 44px;
+    }
+
+    button:hover {
+      background: #0ea5e9;
+      transform: translateY(-1px);
+    }
+
+    button.secondary {
+      background: rgba(255, 255, 255, 0.14);
+      color: #f8fafc;
+    }
+
+    .controls-hint {
+      font-size: 12px;
+      color: #94a3b8;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <!-- 頂部資訊與返回首頁 -->
+  <header class="hud">
+    <a class="back-btn" href="index.html">🏰 返回雪境城堡首頁</a>
+    <div class="stats">
+      <div class="stat-pill">分數：<span id="score-val">0</span></div>
+      <div class="stat-pill">最高分：<span id="best-val">0</span></div>
+      <div class="stat-pill">生命：<span id="lives-val">❤️❤️❤️</span></div>
+    </div>
+  </header>
+
+  <!-- 遊戲畫布 -->
+  <main class="stage-wrap">
+    <canvas id="game-canvas" width="720" height="540"></canvas>
+
+    <div id="overlay" class="overlay">
+      <h1 id="overlay-title">🎁 雪地接禮物 & 躲雪球</h1>
+      <p id="overlay-desc">
+        左右移動雪橇接住禮物盒（一般禮物 +10 分、金色大禮 +30 分），並閃避掉落的冰塊！
+      </p>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:6px;">
+        <button id="btn-start">▶️ 開始遊戲</button>
+        <a class="back-btn" href="index.html">回到城堡首頁</a>
+      </div>
+    </div>
+  </main>
+
+  <div class="controls-hint">
+    操作方式：鍵盤 <strong>← / →</strong> 或 <strong>A / D</strong>，或直接用滑鼠／手指在畫面上左右滑動
+  </div>
+
+  <script>
+    const BEST_KEY = 'castle_game1_best_score';
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+
+    const scoreEl = document.getElementById('score-val');
+    const bestEl = document.getElementById('best-val');
+    const livesEl = document.getElementById('lives-val');
+    const overlay = document.getElementById('overlay');
+    const overlayTitle = document.getElementById('overlay-title');
+    const overlayDesc = document.getElementById('overlay-desc');
+    const btnStart = document.getElementById('btn-start');
+
+    let bestScore = Number(localStorage.getItem(BEST_KEY) || 0);
+    bestEl.textContent = bestScore;
+
+    let running = false;
+    let score = 0;
+    let lives = 3;
+    let spawnTimer = 0;
+    let animId = null;
+
+    const sled = {
+      x: canvas.width / 2,
+      y: canvas.height - 54,
+      w: 96,
+      h: 24,
+      speed: 7.5
+    };
+
+    const keys = { left: false, right: false };
+    let entities = []; // { type: 'gift'|'gold'|'ice', x, y, r, vy }
+
+    function updateHud() {
+      scoreEl.textContent = score;
+      bestEl.textContent = bestScore;
+      livesEl.textContent = lives > 0 ? '❤️'.repeat(lives) : '💔';
+    }
+
+    function resetGame() {
+      score = 0;
+      lives = 3;
+      spawnTimer = 0;
+      entities = [];
+      sled.x = canvas.width / 2;
+      updateHud();
+    }
+
+    function startGame() {
+      resetGame();
+      running = true;
+      overlay.style.display = 'none';
+      if (animId) cancelAnimationFrame(animId);
+      loop();
+    }
+
+    function endGame() {
+      running = false;
+      if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem(BEST_KEY, String(bestScore));
+        updateHud();
+      }
+      overlayTitle.textContent = '❄️ 本局結束！';
+      overlayDesc.textContent = `你這次獲得了 ${score} 分（最高紀錄：${bestScore} 分）。要再挑戰一次嗎？`;
+      btnStart.textContent = '🔄 再玩一次';
+      overlay.style.display = 'flex';
+    }
+
+    function spawnEntity() {
+      const rand = Math.random();
+      let type = 'gift';
+      if (rand > 0.84) type = 'gold';
+      else if (rand > 0.52) type = 'ice';
+
+      const difficultyBoost = Math.min(3.2, score * 0.012);
+      const baseSpeed = type === 'ice' ? 3.8 : 3.1;
+
+      entities.push({
+        type,
+        x: 36 + Math.random() * (canvas.width - 72),
+        y: -24,
+        r: type === 'gold' ? 20 : 17,
+        vy: baseSpeed + Math.random() * 1.6 + difficultyBoost
+      });
+    }
+
+    function drawBackground() {
+      const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      grad.addColorStop(0, '#0c192c');
+      grad.addColorStop(0.68, '#1d3557');
+      grad.addColorStop(0.68, '#e2e8f0');
+      grad.addColorStop(1, '#f8fafc');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function drawSled() {
+      ctx.save();
+      ctx.translate(sled.x, sled.y);
+
+      // 雪橇滑軌
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-sled.w * 0.52, sled.h * 0.55);
+      ctx.lineTo(sled.w * 0.48, sled.h * 0.55);
+      ctx.quadraticCurveTo(sled.w * 0.62, sled.h * 0.55, sled.w * 0.58, sled.h * 0.1);
+      ctx.stroke();
+
+      // 雪橇車身
+      ctx.fillStyle = '#e11d48';
+      ctx.beginPath();
+      ctx.roundRect(-sled.w / 2, -sled.h / 2, sled.w, sled.h * 0.85, 8);
+      ctx.fill();
+
+      // 金色條紋
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(-sled.w * 0.36, -sled.h * 0.15, sled.w * 0.72, 4);
+
+      ctx.restore();
+    }
+
+    function drawEntities() {
+      entities.forEach((ent) => {
+        ctx.save();
+        ctx.translate(ent.x, ent.y);
+        if (ent.type === 'ice') {
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.moveTo(0, -ent.r * 1.15);
+          ctx.lineTo(ent.r, ent.r * 0.7);
+          ctx.lineTo(0, ent.r * 1.15);
+          ctx.lineTo(-ent.r, ent.r * 0.7);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = '#e0f2fe';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        } else {
+          // 禮物盒
+          ctx.fillStyle = ent.type === 'gold' ? '#f59e0b' : '#10b981';
+          ctx.beginPath();
+          ctx.roundRect(-ent.r, -ent.r, ent.r * 2, ent.r * 2, 6);
+          ctx.fill();
+
+          // 緞帶
+          ctx.fillStyle = ent.type === 'gold' ? '#fef08a' : '#fde047';
+          ctx.fillRect(-3, -ent.r, 6, ent.r * 2);
+          ctx.fillRect(-ent.r, -3, ent.r * 2, 6);
+        }
+        ctx.restore();
+      });
+    }
+
+    function update() {
+      if (keys.left) sled.x -= sled.speed;
+      if (keys.right) sled.x += sled.speed;
+      sled.x = Math.max(sled.w / 2 + 12, Math.min(canvas.width - sled.w / 2 - 12, sled.x));
+
+      spawnTimer++;
+      const interval = Math.max(24, 48 - Math.floor(score / 60));
+      if (spawnTimer >= interval) {
+        spawnTimer = 0;
+        spawnEntity();
+      }
+
+      for (let i = entities.length - 1; i >= 0; i--) {
+        const ent = entities[i];
+        ent.y += ent.vy;
+
+        // 碰撞判定（雪橇上方接住區）
+        const hitX = Math.abs(ent.x - sled.x) < sled.w * 0.5 + ent.r * 0.55;
+        const hitY = Math.abs(ent.y - sled.y) < sled.h * 0.6 + ent.r * 0.65;
+
+        if (hitX && hitY) {
+          if (ent.type === 'ice') {
+            lives -= 1;
+            updateHud();
+            entities.splice(i, 1);
+            if (lives <= 0) {
+              endGame();
+              return;
+            }
+            continue;
+          } else {
+            score += ent.type === 'gold' ? 30 : 10;
+            if (score > bestScore) bestScore = score;
+            updateHud();
+            entities.splice(i, 1);
+            continue;
+          }
+        }
+
+        if (ent.y - ent.r > canvas.height + 20) {
+          entities.splice(i, 1);
+        }
+      }
+    }
+
+    function loop() {
+      if (!running) return;
+      update();
+      drawBackground();
+      drawEntities();
+      drawSled();
+      animId = requestAnimationFrame(loop);
+    }
+
+    // 鍵盤與指標操作
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+    });
+
+    function moveSledToClientX(clientX) {
+      const rect = canvas.getBoundingClientRect();
+      const ratio = canvas.width / rect.width;
+      sled.x = (clientX - rect.left) * ratio;
+      sled.x = Math.max(sled.w / 2 + 12, Math.min(canvas.width - sled.w / 2 - 12, sled.x));
+    }
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (!running) return;
+      if (e.pointerType === 'mouse' || e.buttons > 0) {
+        moveSledToClientX(e.clientX);
+      }
+    });
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!running) return;
+      moveSledToClientX(e.clientX);
+    });
+
+    btnStart.addEventListener('click', startGame);
+
+    // 初始畫面預覽
+    drawBackground();
+    drawSled();
+  </script>
+</body>
+</html>

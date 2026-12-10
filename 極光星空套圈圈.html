@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>第三堡：極光星空套圈圈 — game3</title>
+  <style>
+    :root {
+      --bg-top: #070b19;
+      --bg-bot: #1e1b4b;
+      --accent: #38bdf8;
+      --gold: #fbbf24;
+      --ring: #f472b6;
+      --panel: rgba(15, 23, 42, 0.88);
+      --border: rgba(255, 255, 255, 0.16);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      background: linear-gradient(180deg, var(--bg-top), var(--bg-bot));
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+      gap: 14px;
+      overflow-x: hidden;
+    }
+
+    /* 頂部資訊與返回列 */
+    .hud {
+      width: 100%;
+      max-width: 720px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      backdrop-filter: blur(10px);
+    }
+
+    .back-btn {
+      text-decoration: none;
+      background: rgba(56, 189, 248, 0.18);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      transition: all 0.18s ease;
+      display: inline-flex;
+      align-items: center;
+      min-height: 40px;
+    }
+
+    .back-btn:hover {
+      background: var(--accent);
+      color: #0f172a;
+    }
+
+    .stats {
+      display: flex;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      background: rgba(255, 255, 255, 0.08);
+      padding: 6px 12px;
+      border-radius: 999px;
+    }
+
+    .stat-pill span {
+      color: var(--gold);
+    }
+
+    /* 遊戲畫布區 */
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 720px;
+      aspect-ratio: 4 / 3;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 2px solid var(--border);
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.5);
+      background: #090d1e;
+      touch-action: none;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(9, 13, 28, 0.8);
+      backdrop-filter: blur(6px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      gap: 12px;
+    }
+
+    .overlay h1 {
+      font-size: 26px;
+      color: #fff;
+    }
+
+    .overlay p {
+      font-size: 14px;
+      color: #cbd5e1;
+      max-width: 430px;
+      line-height: 1.6;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 20px;
+      font-size: 14px;
+      font-weight: 700;
+      background: var(--accent);
+      color: #0f172a;
+      min-height: 44px;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+
+    button:hover {
+      background: #0ea5e9;
+      transform: translateY(-1px);
+    }
+
+    .controls-hint {
+      font-size: 12px;
+      color: #94a3b8;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <!-- 頂部資訊與返回首頁 -->
+  <header class="hud">
+    <a class="back-btn" href="index.html">🏰 返回雪境城堡首頁</a>
+    <div class="stats">
+      <div class="stat-pill">時間：<span id="time-val">45</span>s</div>
+      <div class="stat-pill">剩餘圈數：<span id="rings-val">15</span></div>
+      <div class="stat-pill">分數：<span id="score-val">0</span></div>
+      <div class="stat-pill">最高分：<span id="best-val">0</span></div>
+    </div>
+  </header>
+
+  <!-- 遊戲主畫布 -->
+  <main class="stage-wrap">
+    <canvas id="game-canvas" width="720" height="540"></canvas>
+
+    <div id="overlay" class="overlay">
+      <h1 id="overlay-title">⭕ 極光星空套圈圈</h1>
+      <p id="overlay-desc">
+        點擊或輕觸夜空中漂浮的星星與星核，拋出光圈套住目標！一般星星 +20 分、金色星核 +50 分。
+      </p>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:6px;">
+        <button id="btn-start">▶️ 開始套圈</button>
+        <a class="back-btn" href="index.html">回到城堡首頁</a>
+      </div>
+    </div>
+  </main>
+
+  <div class="controls-hint">
+    操作方式：在畫面上<strong>點擊／輕觸</strong>想套中的星星位置拋出圈圈（限時 45 秒、共 15 個光圈）
+  </div>
+
+  <script>
+    const BEST_KEY = 'castle_game3_ring_best_score';
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+
+    const timeEl = document.getElementById('time-val');
+    const ringsEl = document.getElementById('rings-val');
+    const scoreEl = document.getElementById('score-val');
+    const bestEl = document.getElementById('best-val');
+    const overlay = document.getElementById('overlay');
+    const overlayTitle = document.getElementById('overlay-title');
+    const overlayDesc = document.getElementById('overlay-desc');
+    const btnStart = document.getElementById('btn-start');
+
+    let bestScore = Number(localStorage.getItem(BEST_KEY) || 0);
+    bestEl.textContent = bestScore;
+
+    let running = false;
+    let timeLeft = 45;
+    let ringsLeft = 15;
+    let score = 0;
+    let timerId = null;
+    let animId = null;
+
+    let targets = [];
+    let flyingRings = [];
+    let bursts = [];
+
+    const launcher = {
+      x: canvas.width / 2,
+      y: canvas.height - 42
+    };
+
+    function updateHud() {
+      timeEl.textContent = timeLeft;
+      ringsEl.textContent = ringsLeft;
+      scoreEl.textContent = score;
+      bestEl.textContent = bestScore;
+    }
+
+    function createTarget() {
+      const isGold = Math.random() > 0.72;
+      const radius = isGold ? 18 : 22;
+      const vx = (Math.random() > 0.5 ? 1 : -1) * (1.1 + Math.random() * 1.4);
+      return {
+        isGold,
+        x: 70 + Math.random() * (canvas.width - 140),
+        y: 85 + Math.random() * (canvas.height - 230),
+        r: radius,
+        catchRadius: isGold ? 34 : 42,
+        vx,
+        phase: Math.random() * Math.PI * 2,
+        caught: false,
+        respawnTimer: 0
+      };
+    }
+
+    function initTargets() {
+      targets = Array.from({ length: 8 }, () => createTarget());
+    }
+
+    function endGame(reasonText) {
+      if (!running) return;
+      running = false;
+      clearInterval(timerId);
+      if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem(BEST_KEY, String(bestScore));
+      }
+      updateHud();
+
+      overlayTitle.textContent = '✨ 本局結束！';
+      overlayDesc.textContent = `${reasonText}本局獲得 ${score} 分（最高紀錄：${bestScore} 分）。`;
+      btnStart.textContent = '🔄 再玩一次';
+      overlay.style.display = 'flex';
+    }
+
+    function startGame() {
+      score = 0;
+      timeLeft = 45;
+      ringsLeft = 15;
+      flyingRings = [];
+      bursts = [];
+      initTargets();
+      updateHud();
+
+      running = true;
+      overlay.style.display = 'none';
+
+      clearInterval(timerId);
+      timerId = setInterval(() => {
+        if (!running) return;
+        timeLeft -= 1;
+        updateHud();
+        if (timeLeft <= 0) {
+          timeLeft = 0;
+          endGame('時間到！');
+        }
+      }, 1000);
+
+      if (animId) cancelAnimationFrame(animId);
+      loop();
+    }
+
+    function throwRingTo(tx, ty) {
+      if (!running || ringsLeft <= 0) return;
+      ringsLeft -= 1;
+      updateHud();
+
+      flyingRings.push({
+        startX: launcher.x,
+        startY: launcher.y,
+        x: launcher.x,
+        y: launcher.y,
+        targetX: tx,
+        targetY: ty,
+        progress: 0,
+        duration: 24, // 影格數
+        ringRadius: 44,
+        evaluated: false
+      });
+
+      if (ringsLeft === 0) {
+        setTimeout(() => {
+          if (running && flyingRings.length === 0) {
+            endGame('光圈已經全部拋出完畢！');
+          }
+        }, 700);
+      }
+    }
+
+    function evaluateRingCatch(ring) {
+      let caughtAny = false;
+      for (const tg of targets) {
+        if (tg.caught) continue;
+        const dist = Math.hypot(ring.targetX - tg.x, ring.targetY - tg.y);
+        if (dist <= tg.catchRadius + 10) {
+          tg.caught = true;
+          tg.respawnTimer = 55;
+          caughtAny = true;
+
+          const pts = tg.isGold ? 50 : 20;
+          score += pts;
+          if (score > bestScore) {
+            bestScore = score;
+            localStorage.setItem(BEST_KEY, String(bestScore));
+          }
+          updateHud();
+
+          bursts.push({
+            x: tg.x,
+            y: tg.y,
+            r: 10,
+            alpha: 1,
+            color: tg.isGold ? '#fbbf24' : '#38bdf8'
+          });
+        }
+      }
+      if (!caughtAny) {
+        bursts.push({
+          x: ring.targetX,
+          y: ring.targetY,
+          r: 8,
+          alpha: 0.75,
+          color: '#f472b6'
+        });
+      }
+    }
+
+    function drawBackground(t) {
+      const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      grad.addColorStop(0, '#070b19');
+      grad.addColorStop(0.65, '#1e1b4b');
+      grad.addColorStop(1, '#312e81');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // 極光波紋
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      const aurGrad = ctx.createLinearGradient(0, 20, 0, 170);
+      aurGrad.addColorStop(0, 'rgba(52, 211, 153, 0.22)');
+      aurGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = aurGrad;
+      ctx.beginPath();
+      for (let x = 0; x <= canvas.width; x += 20) {
+        const y = 70 + Math.sin(x * 0.012 + t * 1.4) * 18;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.lineTo(canvas.width, 180);
+      ctx.lineTo(0, 180);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // 發射器底座
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(launcher.x, launcher.y, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+
+    function drawStarShape(cx, cy, spikes, outerR, innerR, fillStyle) {
+      let rot = (Math.PI / 2) * 3;
+      const step = Math.PI / spikes;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - outerR);
+      for (let i = 0; i < spikes; i++) {
+        ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+        rot += step;
+        ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+        rot += step;
+      }
+      ctx.closePath();
+      ctx.fillStyle = fillStyle;
+      ctx.fill();
+    }
+
+    function drawTargets(t) {
+      targets.forEach((tg) => {
+        if (tg.caught) return;
+        const bobY = tg.y + Math.sin(t * 2.5 + tg.phase) * 6;
+        ctx.save();
+        ctx.shadowColor = tg.isGold ? '#fbbf24' : '#7dd3fc';
+        ctx.shadowBlur = 12;
+        drawStarShape(
+          tg.x,
+          bobY,
+          5,
+          tg.r,
+          tg.r * 0.48,
+          tg.isGold ? '#fbbf24' : '#e0f2fe'
+        );
+        ctx.restore();
+      });
+    }
+
+    function drawRingsAndBursts() {
+      flyingRings.forEach((ring) => {
+        ctx.save();
+        ctx.strokeStyle = '#f472b6';
+        ctx.shadowColor = '#f472b6';
+        ctx.shadowBlur = 14;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        // 隨飛行進度展開為套圈橢圓
+        const rx = ring.ringRadius * (0.45 + 0.55 * ring.progress);
+        const ry = rx * 0.52;
+        ctx.ellipse(ring.x, ring.y, rx, ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      });
+
+      bursts.forEach((b) => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, b.alpha);
+        ctx.strokeStyle = b.color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      });
+    }
+
+    function update() {
+      for (const tg of targets) {
+        if (tg.caught) {
+          tg.respawnTimer -= 1;
+          if (tg.respawnTimer <= 0) {
+            const fresh = createTarget();
+            Object.assign(tg, fresh);
+          }
+          continue;
+        }
+        tg.x += tg.vx;
+        if (tg.x < 55 || tg.x > canvas.width - 55) {
+          tg.vx = -tg.vx;
+        }
+      }
+
+      for (let i = flyingRings.length - 1; i >= 0; i--) {
+        const r = flyingRings[i];
+        r.progress += 1 / r.duration;
+        const ease = 1 - Math.pow(1 - Math.min(1, r.progress), 2);
+        // 拋物線弧度
+        const arcLift = Math.sin(Math.min(1, r.progress) * Math.PI) * 55;
+        r.x = r.startX + (r.targetX - r.startX) * ease;
+        r.y = r.startY + (r.targetY - r.startY) * ease - arcLift;
+
+        if (r.progress >= 1) {
+          r.x = r.targetX;
+          r.y = r.targetY;
+          if (!r.evaluated) {
+            r.evaluated = true;
+            evaluateRingCatch(r);
+          }
+          r.life = (r.life || 0) + 1;
+          if (r.life > 14) {
+            flyingRings.splice(i, 1);
+            if (running && ringsLeft === 0 && flyingRings.length === 0) {
+              endGame('光圈已經全部拋出完畢！');
+              return;
+            }
+          }
+        }
+      }
+
+      for (let i = bursts.length - 1; i >= 0; i--) {
+        const b = bursts[i];
+        b.r += 2.2;
+        b.alpha -= 0.045;
+        if (b.alpha <= 0) bursts.splice(i, 1);
+      }
+    }
+
+    function loop(now) {
+      if (!running) return;
+      const t = (now || 0) * 0.001;
+      update();
+      drawBackground(t);
+      drawTargets(t);
+      drawRingsAndBursts();
+      animId = requestAnimationFrame(loop);
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!running) return;
+      const rect = canvas.getBoundingClientRect();
+      const tx = ((e.clientX - rect.left) / rect.width) * canvas.width;
+      const ty = ((e.clientY - rect.top) / rect.height) * canvas.height;
+      throwRingTo(tx, ty);
+    });
+
+    btnStart.addEventListener('click', startGame);
+
+    initTargets();
+    drawBackground(0);
+    drawTargets(0);
+  </script>
+</body>
+</html>
